@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-06
+
+First release, built and tested against CLIProxyAPI v8.0.48 (plugin C ABI 1).
+
+### Added
+- `response_before_translator` normalizer: Mistral chat-completions content chunk lists
+  (`thinking` + `text`) become a `content` string plus a `reasoning_content` string, in
+  non-streaming responses and in every stream phase (thinking-only deltas, the transition delta,
+  plain string deltas pass through).
+- Removal of Mistral's non-standard `choices[].response_error` object (`strip_response_error`,
+  default on).
+- Plugin config: `models` (path.Match globs on the upstream model name, default `["*"]`) and
+  `strip_response_error`; hot reload via `plugin.reconfigure`, invalid configs rejected with the
+  previous settings kept.
+- Payloads that need no change are returned untouched (empty body, so CPA keeps its bytes).
+- Request decoding that skips the attached request bodies, so unrelated stream chunks cost
+  microseconds.
+- Panic containment at every C entry point; C-ABI tests (`-tags cabitest`).
+- Reproducible c-shared build in a pinned `golang:1.26.8-bookworm` image; lint with pinned
+  golangci-lint; store packaging (`make package`, `tools/storezip`) and a release workflow.

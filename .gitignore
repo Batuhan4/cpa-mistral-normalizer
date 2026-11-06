@@ -1,0 +1,26 @@
+# Build outputs
+/dist/
+*.so
+*.so.*
+*.h
+!cabi.h
+/cpa-mistral-normalizer
+*.test
+*.out
+coverage.*
+
+# Secrets and local configuration: never commit
+*.env
+.env*
+config.yaml
+config.yml
+*.key
+*secret*
+*credential*
+auths/
+logs/
+
+# Editor/OS noise
+.DS_Store
+.idea/
+.vscode/
