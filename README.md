@@ -123,10 +123,10 @@ Everything runs in pinned containers; nothing is installed on the host.
 
 ```sh
 make check   # go vet, golangci-lint v2.13.2, go test -race (with and without -tags cabitest)
-make build   # dist/linux-amd64/cpa-mistral-normalizer-v0.1.0.so (+ .sha256)
+make build   # dist/linux-amd64/cpa-mistral-normalizer-v0.1.1.so (+ .sha256)
 ```
 
-The build uses `golang:1.26.8-bookworm@sha256:9fdc884a…`, `GOFLAGS=-mod=readonly`,
+The build uses `golang:1.26.11-bookworm@sha256:dc40a13b…`, `GOFLAGS=-mod=readonly`,
 `GOTOOLCHAIN=local`, `-trimpath`, `-buildvcs=true`, `-ldflags='-s -w -buildid='` and
 `-buildmode=c-shared`. The only dependency is `gopkg.in/yaml.v3 v3.0.1` (to read the plugin
 config); the plugin does not link the CPA SDK. Building the same commit from a clean checkout

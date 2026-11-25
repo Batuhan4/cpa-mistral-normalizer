@@ -13,7 +13,7 @@ import (
 
 const (
 	pluginName       = "cpa-mistral-normalizer"
-	pluginVersion    = "0.1.0"
+	pluginVersion    = "0.1.1"
 	pluginAuthor     = "batuhan4"
 	pluginRepository = "https://github.com/Batuhan4/cpa-mistral-normalizer"
 
