@@ -64,3 +64,55 @@ func (p *Plugin) interceptVibe(raw []byte) ([]byte, bool) {
 		ClearHeaders []string `json:",omitempty"`
 	}{map[string][]string{"User-Agent": {cfg.vibeUserAgent}}, clear})
 }
+
+// Normalize after native translation so Messages and Responses clients get the
+// same upstream metadata as chat-completions clients. Never replace a caller's
+// explicit call_source or unrelated metadata.
+func (p *Plugin) normalizeVibeRequest(raw []byte) ([]byte, bool) {
+	var req struct {
+		ToFormat string
+		Model    string
+		Body     []byte
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return errorEnvelope(codeBadRequest, "decode Vibe normalizer request"), false
+	}
+	cfg := p.cfg.Load()
+	matched := false
+	for _, model := range cfg.vibeModels {
+		if strings.EqualFold(baseModelName(req.Model), strings.TrimSpace(model)) {
+			matched = true
+			break
+		}
+	}
+	if req.ToFormat != "openai" || !matched {
+		return okEnvelope(payloadResponse{})
+	}
+	var body map[string]json.RawMessage
+	if json.Unmarshal(req.Body, &body) != nil || body == nil {
+		return errorEnvelope(codeBadRequest, "Vibe body must be an object"), false
+	}
+	var metadata map[string]json.RawMessage
+	if value, exists := body["metadata"]; exists {
+		if json.Unmarshal(value, &metadata) != nil {
+			return errorEnvelope(codeBadRequest, "Vibe metadata must be an object"), false
+		}
+	}
+	if metadata == nil {
+		metadata = make(map[string]json.RawMessage)
+	}
+	if _, exists := metadata["call_source"]; exists {
+		return okEnvelope(payloadResponse{})
+	}
+	metadata["call_source"] = json.RawMessage(`"vibe_code"`)
+	encoded, err := marshalNoEscape(metadata)
+	if err != nil {
+		return errorEnvelope(codeInternal, "encode Vibe metadata"), false
+	}
+	body["metadata"] = encoded
+	encoded, err = marshalNoEscape(body)
+	if err != nil {
+		return errorEnvelope(codeInternal, "encode Vibe body"), false
+	}
+	return okEnvelope(payloadResponse{Body: encoded})
+}

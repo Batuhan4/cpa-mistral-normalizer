@@ -6,9 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Added
 - Opt-in Vibe request User-Agent profile, configured with explicit `vibe_models`
   and `vibe_version`, applied only after selection for OpenAI upstream requests.
+- Post-translation request normalization adds Vibe `metadata.call_source`, preserving
+  existing metadata and explicit caller sources. Real CPA end-to-end harness covers
+  Chat Completions (including streaming), Messages, Responses and unrelated routes.
 - Config validation rejects wildcard models and malformed versions; request bodies
   and authentication remain unchanged. Default response-only behavior is preserved.
 

@@ -76,3 +76,37 @@ func TestVibeConfigValidation(t *testing.T) {
 		t.Fatal("invalid reconfigure replaced settings")
 	}
 }
+
+func TestVibeRequestMetadata(t *testing.T) {
+	p := newPlugin()
+	register(t, p, "vibe_models: [devstral]\nvibe_version: 3.1.4")
+	for _, tc := range []struct {
+		body    string
+		changed bool
+	}{
+		{`{"messages":[],"tools":[],"metadata":{"other":"keep"}}`, true},
+		{`{"messages":[],"metadata":null}`, true},
+		{`{"messages":[],"metadata":{"call_source":"explicit-caller"}}`, false},
+	} {
+		env, ok := callEnvelope(t, p, "request.normalize", mustJSON(t, map[string]any{"ToFormat": "openai", "Model": "devstral", "Body": []byte(tc.body)}))
+		if !ok {
+			t.Fatal(env.Error)
+		}
+		var response payloadResponse
+		if err := json.Unmarshal(env.Result, &response); err != nil {
+			t.Fatal(err)
+		}
+		if (len(response.Body) > 0) != tc.changed {
+			t.Fatalf("result %s", env.Result)
+		}
+		if tc.changed {
+			var body map[string]any
+			if err := json.Unmarshal(response.Body, &body); err != nil {
+				t.Fatal(err)
+			}
+			if body["metadata"].(map[string]any)["call_source"] != "vibe_code" {
+				t.Fatal(body)
+			}
+		}
+	}
+}

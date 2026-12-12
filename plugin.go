@@ -13,12 +13,12 @@ import (
 
 const (
 	pluginName       = "cpa-mistral-normalizer"
-	pluginVersion    = "0.1.1"
+	pluginVersion    = "0.2.0"
 	pluginAuthor     = "batuhan4"
 	pluginRepository = "https://github.com/Batuhan4/cpa-mistral-normalizer"
 
 	// schemaVersion is the RPC JSON contract this plugin implements. The
-	// response normalizer hook exists since schema 1; nothing newer is used.
+	// normalizer and interceptor hooks used here are supported by schema 1.
 	schemaVersion uint32 = 1
 
 	methodPluginRegister    = "plugin.register"
@@ -212,6 +212,7 @@ type metadata struct {
 type capabilities struct {
 	ResponseBeforeTranslator bool `json:"response_before_translator"`
 	RequestInterceptor       bool `json:"request_interceptor,omitempty"`
+	RequestNormalizer        bool `json:"request_normalizer,omitempty"`
 }
 
 type registration struct {
@@ -276,6 +277,8 @@ func (p *Plugin) dispatch(method string, request []byte) (out []byte, ok bool) {
 		return p.register(request)
 	case methodPluginQuiesce, methodPluginShutdown:
 		return okEnvelope(struct{}{})
+	case "request.normalize":
+		return p.normalizeVibeRequest(request)
 	case "request.intercept_before":
 		return okEnvelope(struct{}{})
 	case "request.intercept_after":
@@ -305,7 +308,7 @@ func (p *Plugin) register(request []byte) ([]byte, bool) {
 	return okEnvelope(registration{
 		SchemaVersion: schemaVersion,
 		Metadata:      pluginMetadata(),
-		Capabilities:  capabilities{ResponseBeforeTranslator: true, RequestInterceptor: len(cfg.vibeModels) > 0},
+		Capabilities:  capabilities{ResponseBeforeTranslator: true, RequestInterceptor: len(cfg.vibeModels) > 0, RequestNormalizer: len(cfg.vibeModels) > 0},
 	})
 }
 

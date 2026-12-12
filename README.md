@@ -200,7 +200,7 @@ The tests use payload shapes recorded from Mistral's API.
 
 MIT, see [LICENSE](LICENSE).
 
-## Opt-in Vibe request profile (unreleased)
+## Opt-in Vibe request profile (v0.2.0)
 
 The response normalizer remains enabled by default. To additionally use Vibe's
 Mistral SDK User-Agent profile, explicitly select upstream models and a verified
@@ -209,14 +209,17 @@ CLI version in the plugin block:
 ```yaml
 vibe_models:
   - devstral-exclusive-upstream-name
-vibe_version: "2.0.0" # example only: set the version agreed for your integration
+vibe_version: "3.1.4" # verified integration profile; update deliberately
 ```
 
-This registers `request_interceptor` and runs on `request.intercept_after` only,
+This registers `request_interceptor` and `request_normalizer`. The header hook runs on `request.intercept_after`,
 for an OpenAI target and an exact, case-insensitive selected upstream model name
 (thinking suffixes are ignored). No wildcard matching or default version is used.
 The emitted User-Agent is `mistral-client-python/Mistral-Vibe/<version>`.
-Prompts, messages, tools, authorization and session headers are preserved.
+The request normalizer adds `metadata.call_source="vibe_code"` after CPA native
+translation, including for Messages and Responses clients. Existing metadata and
+a caller-provided `call_source` are preserved. Prompts, messages, tools,
+authorization and session headers are preserved.
 Remove `vibe_models` and reconfigure to disable the request profile.
 
 **Scope:** use only upstream names exclusive to Mistral routes. The interceptor
@@ -227,6 +230,17 @@ the interceptor's User-Agent: check the actual outgoing request when deploying.
 
 The profile follows the official Vibe implementation of `get_user_agent`:
 https://github.com/mistralai/mistral-vibe/blob/main/vibe/utils/http.py
+https://github.com/mistralai/mistral-vibe/blob/v2.18.0/vibe/core/telemetry/types.py
 This header profile does not implement Vibe login, token refresh, billing selection,
 or a Vibe session runtime, and it does not copy Claude-specific billing/signatures
 from OpenCode Cloak. Existing Mistral credentials and provider routing are required.
+
+End-to-end check on the Pi (native arm64 plugin, rootless Podman, no real keys):
+
+```sh
+python3 scripts/e2e.py --plugin /path/to/native-plugin.so --image docker.io/eceasy/cli-proxy-api:v8.1.15
+```
+
+The harness uses loopback ports 17796 and 17797. It checks the actual upstream
+headers and metadata, prompt/tool preservation, streaming, response normalization,
+Messages/Responses translation, and an unrelated model. Use an idle pair of ports.
