@@ -199,3 +199,34 @@ The tests use payload shapes recorded from Mistral's API.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Opt-in Vibe request profile (unreleased)
+
+The response normalizer remains enabled by default. To additionally use Vibe's
+Mistral SDK User-Agent profile, explicitly select upstream models and a verified
+CLI version in the plugin block:
+
+```yaml
+vibe_models:
+  - devstral-exclusive-upstream-name
+vibe_version: "2.0.0" # example only: set the version agreed for your integration
+```
+
+This registers `request_interceptor` and runs on `request.intercept_after` only,
+for an OpenAI target and an exact, case-insensitive selected upstream model name
+(thinking suffixes are ignored). No wildcard matching or default version is used.
+The emitted User-Agent is `mistral-client-python/Mistral-Vibe/<version>`.
+Prompts, messages, tools, authorization and session headers are preserved.
+Remove `vibe_models` and reconfigure to disable the request profile.
+
+**Scope:** use only upstream names exclusive to Mistral routes. The interceptor
+ABI does not expose a dependable selected provider identity; a shared upstream
+name cannot safely distinguish Mistral from another provider. Client aliases are
+never used to activate the profile. CPA provider-level custom headers may override
+the interceptor's User-Agent: check the actual outgoing request when deploying.
+
+The profile follows the official Vibe implementation of `get_user_agent`:
+https://github.com/mistralai/mistral-vibe/blob/main/vibe/utils/http.py
+This header profile does not implement Vibe login, token refresh, billing selection,
+or a Vibe session runtime, and it does not copy Claude-specific billing/signatures
+from OpenCode Cloak. Existing Mistral credentials and provider routing are required.

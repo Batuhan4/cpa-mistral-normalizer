@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Opt-in Vibe request User-Agent profile, configured with explicit `vibe_models`
+  and `vibe_version`, applied only after selection for OpenAI upstream requests.
+- Config validation rejects wildcard models and malformed versions; request bodies
+  and authentication remain unchanged. Default response-only behavior is preserved.
+
 ## [0.1.1] - 2026-11-25
 
 ### Security

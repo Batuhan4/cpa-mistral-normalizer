@@ -42,6 +42,8 @@ var defaultModels = []string{"*"}
 type settings struct {
 	models             []string
 	stripResponseError bool
+	vibeModels         []string
+	vibeUserAgent      string
 }
 
 func defaultSettings() *settings {
@@ -75,8 +77,10 @@ func baseModelName(model string) string {
 }
 
 type rawConfig struct {
-	Models             any   `yaml:"models"`
-	StripResponseError *bool `yaml:"strip_response_error"`
+	Models             any      `yaml:"models"`
+	StripResponseError *bool    `yaml:"strip_response_error"`
+	VibeModels         []string `yaml:"vibe_models"`
+	VibeVersion        string   `yaml:"vibe_version"`
 }
 
 // parseSettings reads the plugins.configs.<id> block the host passes as YAML.
@@ -116,6 +120,18 @@ func parseSettings(configYAML []byte) (*settings, error) {
 	}
 	if raw.StripResponseError != nil {
 		out.stripResponseError = *raw.StripResponseError
+	}
+	if len(raw.VibeModels) > 0 {
+		for _, model := range raw.VibeModels {
+			if strings.TrimSpace(model) == "" || strings.ContainsAny(model, "*?[]") {
+				return nil, fmt.Errorf("vibe_models: use explicit upstream model names, without globs")
+			}
+		}
+		if !validVibeVersion(raw.VibeVersion) {
+			return nil, fmt.Errorf("vibe_version: set a numeric major.minor.patch version when vibe_models is enabled")
+		}
+		out.vibeModels = append([]string(nil), raw.VibeModels...)
+		out.vibeUserAgent = "mistral-client-python/Mistral-Vibe/" + raw.VibeVersion
 	}
 	return out, nil
 }
@@ -195,6 +211,7 @@ type metadata struct {
 
 type capabilities struct {
 	ResponseBeforeTranslator bool `json:"response_before_translator"`
+	RequestInterceptor       bool `json:"request_interceptor,omitempty"`
 }
 
 type registration struct {
@@ -230,6 +247,8 @@ func pluginMetadata() metadata {
 		Author:           pluginAuthor,
 		GitHubRepository: pluginRepository,
 		ConfigFields: []configField{
+			{Name: "vibe_models", Type: "array", Default: []string{}, Description: "Opt-in explicit upstream model names for the Vibe request profile. Use only names exclusive to a Mistral route; shared aliases cannot establish provider identity."},
+			{Name: "vibe_version", Type: "string", Default: "", Description: "Verified Vibe CLI major.minor.patch version. Required with vibe_models; sets the Mistral SDK User-Agent profile."},
 			{
 				Name:        "models",
 				Type:        "array",
@@ -257,6 +276,10 @@ func (p *Plugin) dispatch(method string, request []byte) (out []byte, ok bool) {
 		return p.register(request)
 	case methodPluginQuiesce, methodPluginShutdown:
 		return okEnvelope(struct{}{})
+	case "request.intercept_before":
+		return okEnvelope(struct{}{})
+	case "request.intercept_after":
+		return p.interceptVibe(request)
 	case methodNormalizeBefore:
 		return p.normalizeBefore(request)
 	default:
@@ -282,7 +305,7 @@ func (p *Plugin) register(request []byte) ([]byte, bool) {
 	return okEnvelope(registration{
 		SchemaVersion: schemaVersion,
 		Metadata:      pluginMetadata(),
-		Capabilities:  capabilities{ResponseBeforeTranslator: true},
+		Capabilities:  capabilities{ResponseBeforeTranslator: true, RequestInterceptor: len(cfg.vibeModels) > 0},
 	})
 }
 
