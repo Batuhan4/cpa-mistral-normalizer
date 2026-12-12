@@ -228,12 +228,11 @@ name cannot safely distinguish Mistral from another provider. Client aliases are
 never used to activate the profile. CPA provider-level custom headers may override
 the interceptor's User-Agent: check the actual outgoing request when deploying.
 
-The profile follows the official Vibe implementation of `get_user_agent`:
+The profile follows the official Vibe User-Agent and call-source implementations:
 https://github.com/mistralai/mistral-vibe/blob/main/vibe/utils/http.py
 https://github.com/mistralai/mistral-vibe/blob/v2.18.0/vibe/core/telemetry/types.py
-This header profile does not implement Vibe login, token refresh, billing selection,
-or a Vibe session runtime, and it does not copy Claude-specific billing/signatures
-from OpenCode Cloak. Existing Mistral credentials and provider routing are required.
+This profile uses existing Mistral credentials and provider routing. It does not
+implement Vibe login, token refresh or the Vibe session runtime.
 
 End-to-end check on the Pi (native arm64 plugin, rootless Podman, no real keys):
 
