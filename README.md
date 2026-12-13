@@ -243,3 +243,8 @@ python3 scripts/e2e.py --plugin /path/to/native-plugin.so --image docker.io/ecea
 The harness uses loopback ports 17796 and 17797. It checks the actual upstream
 headers and metadata, prompt/tool preservation, streaming, response normalization,
 Messages/Responses translation, and an unrelated model. Use an idle pair of ports.
+
+Release v0.2.1 completes all six store targets: Linux, macOS and Windows, each
+on amd64 and arm64. Windows ARM64 builds and C-ABI tests run on a native ARM64
+runner with a pinned, checksummed LLVM-MinGW toolchain; the DLL machine type is
+checked before packaging. Publication requires all six exact archive names.

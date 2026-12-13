@@ -44,6 +44,7 @@ jobs:
           - { goos: darwin, goarch: amd64, runner: macos-15-intel, ext: dylib }
           - { goos: darwin, goarch: arm64, runner: macos-15, ext: dylib }
           - { goos: windows, goarch: amd64, runner: windows-2025, ext: dll }
+          - { goos: windows, goarch: arm64, runner: windows-11-arm, ext: dll }
     defaults:
       run:
         shell: bash
@@ -52,6 +53,34 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: ${{ env.GO_VERSION }}
+
+      # The image's MinGW GCC targets x86_64 even on the ARM64 runner.
+      # Use a pinned native LLVM-MinGW toolchain for ARM64 CGO and linking.
+      - name: Set up Windows ARM64 C compiler
+        if: matrix.goos == 'windows' && matrix.goarch == 'arm64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          $url = 'https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-aarch64.zip'
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $expected = 'cd0f47fbc4ce22b9b584fc57e0b9a0107fca4230c462c26302415834fa880d0a'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+            throw 'LLVM-MinGW checksum mismatch'
+          }
+          Expand-Archive -Path $archive -DestinationPath $env:RUNNER_TEMP
+          $bin = Join-Path $env:RUNNER_TEMP 'llvm-mingw-20261202-ucrt-aarch64/bin'
+          $cc = (Join-Path $bin 'aarch64-w64-mingw32-gcc.exe').Replace('\', '/')
+          "CC=$cc" >> $env:GITHUB_ENV
+          $bin >> $env:GITHUB_PATH
+          & $cc --version
+          if ($LASTEXITCODE -ne 0) { throw 'ARM64 compiler failed to start' }
+
+      - name: Test Windows ARM64 native C ABI
+        if: matrix.goos == 'windows' && matrix.goarch == 'arm64'
+        env:
+          CGO_ENABLED: '1'
+        run: go test -count=1 ./... && go test -count=1 -tags cabitest ./...
 
       - name: Resolve version
         run: |
@@ -74,6 +103,16 @@ jobs:
           go build -buildmode=c-shared -trimpath -buildvcs=true \
             -ldflags='-s -w -buildid=' -o "dist/lib/${PLUGIN_ID}.${{ matrix.ext }}" .
           rm -f "dist/lib/${PLUGIN_ID}.h"
+
+      - name: Verify Windows ARM64 DLL architecture
+        if: matrix.goos == 'windows' && matrix.goarch == 'arm64'
+        shell: pwsh
+        run: |
+          $dll = [System.IO.File]::ReadAllBytes("dist/lib/$env:PLUGIN_ID.dll")
+          $peOffset = [BitConverter]::ToInt32($dll, 0x3c)
+          $machine = [BitConverter]::ToUInt16($dll, $peOffset + 4)
+          if ($machine -ne 0xaa64) { throw ('Expected ARM64 PE machine 0xaa64, got 0x{0:x}' -f $machine) }
+          Write-Output 'Verified native ARM64 PE DLL (machine 0xaa64)'
 
       - name: Package plugin
         run: |
@@ -105,7 +144,11 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          test "$(ls *.zip | wc -l)" -eq 5
+          VERSION="${GITHUB_REF_NAME#v}"
+          for PLATFORM in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64 windows_amd64 windows_arm64; do
+            test -s "${PLUGIN_ID}_${VERSION}_${PLATFORM}.zip"
+          done
+          test "$(ls *.zip | wc -l)" -eq 6
           sha256sum *.zip > checksums.txt
           cat checksums.txt
 

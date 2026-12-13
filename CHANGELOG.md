@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
+### Fixed
+- Complete the six-platform release matrix with a native Windows ARM64 DLL.
+  Pin and checksum the ARM64 LLVM-MinGW C toolchain, run native C-ABI tests,
+  and verify the DLL PE architecture before packaging.
+- Require all six exact archive names before publishing; a five-platform
+  release can no longer pass the release gate. No request/response behavior changes.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added
